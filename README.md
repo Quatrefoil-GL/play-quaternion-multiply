@@ -10,7 +10,7 @@ Video: 四元数乘法可视化 https://www.bilibili.com/video/BV1if4y1t7Yq
 
 ### 当前开发版本
 
-本地开发使用正式 Calcit 与 `@calcit/procs` 0.60.1，配套 Quatrefoil 0.3.13、Quaternion 0.2.32、Pointed Prompt 0.0.38 和 JS-FFI 0.2.31。更新后重新安装依赖、生成 JS 并构建前端。移动设备检测按其实际返回的字符串或空值转换为布尔值，避免桌面启动时报错。默认场景在本地可见但较小；控件、移动设备和 VR 尚未完整验收。
+本地开发使用正式 Calcit 与 `@calcit/procs` 0.61.0，配套 Quatrefoil 0.3.13、Quaternion 0.2.32、Pointed Prompt 0.0.38 和 JS-FFI 0.2.31。更新后重新安装依赖、生成 JS 并构建前端。移动设备检测按其实际返回的字符串或空值转换为布尔值，避免桌面启动时报错。默认场景在本地可见但较小；控件、移动设备和 VR 尚未完整验收。
 
 ### 0.34.2 迁移记录
 
