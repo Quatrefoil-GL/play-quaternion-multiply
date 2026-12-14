@@ -32,7 +32,7 @@
           :schema $ quote $ Fn
             Map Tag $ Map Tag app.comp.multiply/ControlNode
             -> quatrefoil.schema/Component
-            :features :js-ffi
+            :features :io :js-ffi :state
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.comp.container
           :require
@@ -42,7 +42,7 @@
     'app.comp.multiply $ %{} 'FileEntry
       :defs $ {}
         'ControlNode $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defunion ControlNode ControlValue (List Tag) (Map Tag ControlNode)
+          :code $ quote $ defunion ControlNode ControlValue (List Tag) (Map Tag ControlValue)
           :examples $ []
           :schema $ quote UnionDef
         'ControlValue $ %{} 'CodeEntry (:doc |)
@@ -91,41 +91,26 @@
         'comp-multiply $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-multiply (states)
             let
-                cursor $ quatrefoil.util.core/require-decoded $ try-decode-map-as
-                    get states :cursor
-                    , .unwrap
-                  List Tag
-                state $ decode-map-as
-                  match (get states :data)
-                    (:some found)
-                      match found
-                        (Bool value)
-                          if value found $ {} (:w-ratio 0.4) (:z-base 0) (:z-inc 0) (:z-inc-size 1) (:rotate-inc 1) (:a-w 0) (:rotate-inc-size 1) (:show-labels? true)
-                        _ found
-                    (:none)
-                      {} (:w-ratio 0.4) (:z-base 0) (:z-inc 0) (:z-inc-size 1) (:rotate-inc 1) (:a-w 0) (:rotate-inc-size 1) (:show-labels? true)
-                  Map Tag app.comp.multiply/ControlValue
-                w-ratio $ as-number $
-                  get state :w-ratio
-                  , .unwrap
-                z-base $ as-number $
-                  get state :z-base
-                  , .unwrap
-                z-inc $ as-number $
-                  get state :z-inc
-                  , .unwrap
-                z-inc-size $ as-number $
-                  get state :z-inc-size
-                  , .unwrap
-                rotate-inc-size $ as-number $
-                  get state :rotate-inc-size
-                  , .unwrap
-                a-w $ as-number $
-                  get state :a-w
-                  , .unwrap
-                show-labels? $ as-bool $
-                  get state :show-labels?
-                  , .unwrap
+                default-state $ default-control-state
+                cursor $ match (get states :cursor)
+                  (:some c)
+                    match c
+                      (List xs) xs
+                      _ $ []
+                  (:none) ([])
+                state $ match (get states :data)
+                  (:some found)
+                    match found
+                      (Map m) (.merge default-state m)
+                      _ default-state
+                  (:none) default-state
+                w-ratio $ as-number $ .unwrap (get state :w-ratio)
+                z-base $ as-number $ .unwrap (get state :z-base)
+                z-inc $ as-number $ .unwrap (get state :z-inc)
+                z-inc-size $ as-number $ .unwrap (get state :z-inc-size)
+                rotate-inc-size $ as-number $ .unwrap (get state :rotate-inc-size)
+                a-w $ as-number $ .unwrap (get state :a-w)
+                show-labels? $ as-bool $ .unwrap (get state :show-labels?)
                 multiplier $ let
                     x 0
                     y 0
@@ -134,106 +119,88 @@
                     z_ $ if (>= rest-space 0) (sqrt rest-space) 0
                   quaternion w x y z_
                 scaled-multiplier $ q-scale multiplier 10
-              group ({})
-                decode-map-as
-                  .merge
-                    {} (0 element-axis)
-                      1 $ quatrefoil.alias/create-element :group ({})
-                        ->
-                          range $ ceil z-inc-size
-                          mapcat $ fn (idx)
-                            hint-fn $ Fn Number $ -> (List quatrefoil.schema/Shape)
-                            let
-                                start $ q+ (quaternion a-w 8 5 z-base)
-                                  quaternion 0 0 0 $ * z-inc idx
-                                points $ calc-points start multiplier $ ceil rotate-inc-size
-                              []
-                                quatrefoil.alias/create-element :group ({})
-                                  -> points $ map-indexed $ fn (point-idx p)
-                                    comp-point p $ = 0 point-idx
-                                line $ {}
-                                  :points $ map points quaternion-position
-                                  :position $ [] 0 0 0
-                                  :material $ {} (:kind :line-dashed) (:color 0xaaaaff) (:opacity 1) (:transparent false)
-                      2 $ comp-point scaled-multiplier true
-                      4 $ comp-value
-                        {} (:speed 0.04) (:show-text? true) (:label |w-ratio) (:value w-ratio)
-                          :position $ [] 4 2 12
-                          :bound $ [] 0 1
-                          :color 0xffff55
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :w-ratio v1
-                      5 $ comp-value
-                        {} (:speed 1) (:show-text? true) (:label |z-base) (:value z-base)
-                          :position $ [] 12 12 1
-                          :bound $ [] -20 60
-                          :color 0xffff55
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :z-base v1
-                      6 $ comp-value
-                        {} (:speed 2) (:show-text? true) (:label |a-w) (:value a-w)
-                          :position $ [] 12 22 1
-                          :bound $ [] 0 20
-                          :color 0x77ffcc
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :a-w v1
-                      7 $ comp-value
-                        {} (:speed 1) (:show-text? true) (:label |z-inc) (:value z-inc)
-                          :position $ [] 13 14 4
-                          :bound $ [] 0.4 20
-                          :color 0xffff55
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :z-inc v1
-                      8 $ comp-value
-                        {} (:speed 1) (:show-text? true) (:label |z-inc-size) (:value z-inc-size)
-                          :position $ [] 18 15 1
-                          :bound $ [] 1 6
-                          :color 0xff55ff
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :z-inc-size v1
-                      9 $ comp-value
-                        {} (:speed 2) (:show-text? true) (:label |rotate-inc-size) (:value rotate-inc-size)
-                          :position $ [] -4 4 -20
-                          :bound $ [] 1 20
-                          :color 0xff55ff
-                        fn (v1 d!)
-                          hint-fn $ Fn Number
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :rotate-inc-size v1
-                      10 $ comp-switch
-                        {} (:label |labels?) (:color 0x8855ff) (:value show-labels?)
-                          :position $ [] 30 0 0
-                        fn (v d!)
-                          hint-fn $ Fn Bool
-                            Fn (List Tag) (Map Tag ControlValue) (-> Unit)
-                            -> Unit
-                          d! cursor $ assoc state :show-labels? v
-                      11 $ point-light $ {} (:color 0xffffff) (:intensity 1.4) (:distance 200)
-                        :position $ [] 20 40 50
-                    if show-labels?
-                      {} $ 3 $ comp-labels
-                        quaternion-xyz $ quaternion a-w 8 5 z-base
-                        quaternion-xyz scaled-multiplier
-                      {}
-                  Map Number quatrefoil.schema/RenderTree
+              group ({}) element-axis
+                quatrefoil.alias/create-element :group ({})
+                  ->
+                    range $ ceil z-inc-size
+                    mapcat $ fn (idx)
+                      hint-fn $ Fn Number $ -> (List quatrefoil.schema/Shape)
+                      let
+                          start $ q+ (quaternion a-w 8 5 z-base)
+                            quaternion 0 0 0 $ * z-inc idx
+                          points $ calc-points start multiplier $ ceil rotate-inc-size
+                        []
+                          quatrefoil.alias/create-element :group ({})
+                            -> points $ map-indexed $ fn (point-idx p)
+                              comp-point p $ = 0 point-idx
+                          line $ {}
+                            :points $ map points quaternion-position
+                            :position $ [] 0 0 0
+                            :material $ {} (:kind :line-dashed) (:color 0xaaaaff) (:opacity 1) (:transparent false)
+                comp-point scaled-multiplier true
+                if show-labels?
+                  Some $ comp-labels
+                    quaternion-xyz $ quaternion a-w 8 5 z-base
+                    quaternion-xyz scaled-multiplier
+                  , None
+                comp-value
+                  {} (:speed 0.04) (:show-text? true) (:label |w-ratio) (:value w-ratio)
+                    :position $ [] 4 2 12
+                    :bound $ [] 0 1
+                    :color 0xffff55
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :w-ratio v1
+                comp-value
+                  {} (:speed 1) (:show-text? true) (:label |z-base) (:value z-base)
+                    :position $ [] 12 12 1
+                    :bound $ [] -20 60
+                    :color 0xffff55
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :z-base v1
+                comp-value
+                  {} (:speed 2) (:show-text? true) (:label |a-w) (:value a-w)
+                    :position $ [] 12 22 1
+                    :bound $ [] 0 20
+                    :color 0x77ffcc
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :a-w v1
+                comp-value
+                  {} (:speed 1) (:show-text? true) (:label |z-inc) (:value z-inc)
+                    :position $ [] 13 14 4
+                    :bound $ [] 0.4 20
+                    :color 0xffff55
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :z-inc v1
+                comp-value
+                  {} (:speed 1) (:show-text? true) (:label |z-inc-size) (:value z-inc-size)
+                    :position $ [] 18 15 1
+                    :bound $ [] 1 6
+                    :color 0xff55ff
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :z-inc-size v1
+                comp-value
+                  {} (:speed 2) (:show-text? true) (:label |rotate-inc-size) (:value rotate-inc-size)
+                    :position $ [] -4 4 -20
+                    :bound $ [] 1 20
+                    :color 0xff55ff
+                  fn (v1 d!)
+                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :rotate-inc-size v1
+                comp-switch
+                  {} (:label |labels?) (:color 0x8855ff) (:value show-labels?)
+                    :position $ [] 30 0 0
+                  fn (v d!)
+                    hint-fn $ Fn Bool quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    d! cursor $ assoc state :show-labels? v
+                point-light $ {} (:color 0xffffff) (:intensity 1.4) (:distance 200)
+                  :position $ [] 20 40 50
           :examples $ []
-          :schema $ quote $ Fn (Map Tag ControlNode) (-> quatrefoil.schema/Component) (:features :js-ffi)
+          :schema $ quote $ Fn (Map Tag ControlNode) (-> quatrefoil.schema/Component) (:features :io :js-ffi :state)
         'comp-point $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defcomp comp-point (position first?)
             let
@@ -242,7 +209,8 @@
                 sphere $ {} (:radius 0.5) (:position point)
                   :material $ {} (:kind :mesh-standard) (:opacity 0.6) (:transparent true)
                     :color $ if first? 0xffaa88 0xcc88cc
-                tube $ {} (:points-fn w-hint-fn)
+                tube $ {}
+                  :points-fn $ CurveFn :tube w-hint-fn
                   :factor $ quaternion-s position
                   :radius 0.1
                   :tubularSegments 400
@@ -251,6 +219,12 @@
                   :material $ {} (:kind :mesh-standard) (:color 0xdd0088) (:opacity 0.6) (:transparent false)
           :examples $ []
           :schema $ quote $ Fn quaternion.core/Quaternion Bool (-> quatrefoil.schema/Component) (:features :js-ffi)
+        'default-control-state $ %{} 'CodeEntry (:doc |)
+          :code $ quote $ defn default-control-state ()
+            {} (:w-ratio 0.4) (:z-base 0) (:z-inc 0) (:z-inc-size 1) (:rotate-inc 1) (:a-w 0) (:rotate-inc-size 1) (:show-labels? true)
+          :examples $ []
+          :schema $ quote $ Fn
+            -> $ Map Tag ControlValue
         'element-axis $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def element-axis
             group ({})
@@ -296,10 +270,14 @@
               assert= ([] 1 2 3 9) (quaternion-position q)
         'w-hint-fn $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn w-hint-fn (ratio factor)
-            [] 0 (* ratio factor) 0
+            let
+                scale $ match factor
+                  (Number n) n
+                  _ 0
+              [] 0 (* ratio scale) 0
           :examples $ []
-          :schema $ quote $ Fn Number Number
-            -> $ Tuple Number Number Number
+          :schema $ quote $ Fn Number quatrefoil.schema/PropValue
+            -> $ List Number
         'zero-point $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def zero-point ([] 0 0 0)
           :examples $ []
@@ -312,6 +290,7 @@
             quaternion.core :refer $ &q* q+ q-scale quaternion
             quatrefoil.comp.control :refer $ comp-pin-point comp-switch comp-value
             quatrefoil.app.materials :refer $ cover-line
+            quatrefoil.schema :refer $ CurveFn
     'app.main $ %{} 'FileEntry
       :defs $ {}
         '*store $ %{} 'CodeEntry (:doc |)
@@ -344,15 +323,16 @@
           :examples $ []
           :schema $ quote $ Fn Action Payload (-> Unit) (:generics Action Payload) (:features :js-ffi :state) (:open :decode)
         'main! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn main! () (calcit.js/load-console-formatter!) (inject-tree-methods)
+          :code $ quote $ defn main! () (calcit.js/load-console-formatter!)
+            (js-cast inject_tree_methods (Fn (-> Unit)))
             set-perspective-camera! $ {} (:fov 40) (:near 0.1) (:far 100)
               :position $ [] 0 0 8
               :aspect $ / (viewport-width) (viewport-height)
             let
-                canvas-el $
-                  query-selector |canvas
-                  , .unwrap
-              init-renderer! canvas-el $ {} $ :background 0x110022
+                canvas-el $ js/document.querySelector |canvas
+              if (js-present? canvas-el)
+                init-renderer! canvas-el $ {} $ :background 0x110022
+                , &unit
             render-app!
             add-watch! *store :changes $ fn (store prev) (render-app!)
             calcit.js/set! js/window.onkeydown handle-key-event
@@ -371,16 +351,18 @@
           :schema $ quote $ Fn (-> Bool) (:features :js-ffi)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if
-              not $ js-nullish? build-errors
-              hud! |error build-errors
-              do (hud! |ok~ nil) (clear-cache!)
-                when (mobile?) (clear-control-loop!) (handle-control-events)
-                remove-watch! *store :changes
-                add-watch! *store :changes $ fn (store prev) (render-app!)
-                render-app!
-                calcit.js/set! js/window.onkeydown handle-key-event
-                println |Code-updated.
+            let
+                hud-fn $ js-cast hud! $ Fn String (JsNullish JsObject) (-> Unit)
+              if
+                not $ js-nullish? build-errors
+                hud-fn |error build-errors
+                do (hud-fn |ok~ nil) (clear-cache!)
+                  when (mobile?) (clear-control-loop!) (handle-control-events)
+                  remove-watch! *store :changes
+                  add-watch! *store :changes $ fn (store prev) (render-app!)
+                  render-app!
+                  calcit.js/set! js/window.onkeydown handle-key-event
+                  println |Code-updated.
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -402,7 +384,7 @@
             |./calcit.build-errors :default build-errors
             js-ffi.browser :refer $ viewport-width viewport-height query-selector
             app.updater :refer $ updater
-            |@quatrefoil/utils :refer $ inject-tree-methods
+            |@quatrefoil/utils :refer $ inject_tree_methods
     'app.updater $ %{} 'FileEntry
       :defs $ {} $ 'updater
         %{} 'CodeEntry (:doc |)
