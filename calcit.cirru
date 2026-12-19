@@ -124,7 +124,7 @@
                   ->
                     range $ ceil z-inc-size
                     mapcat $ fn (idx)
-                      hint-fn $ Fn Number $ -> (List quatrefoil.schema/Shape)
+                      fn-type $ Fn Number $ -> (List quatrefoil.schema/Shape)
                       let
                           start $ q+ (quaternion a-w 8 5 z-base)
                             quaternion 0 0 0 $ * z-inc idx
@@ -149,7 +149,7 @@
                     :bound $ [] 0 1
                     :color 0xffff55
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :w-ratio v1
                 comp-value
                   {} (:speed 1) (:show-text? true) (:label |z-base) (:value z-base)
@@ -157,7 +157,7 @@
                     :bound $ [] -20 60
                     :color 0xffff55
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :z-base v1
                 comp-value
                   {} (:speed 2) (:show-text? true) (:label |a-w) (:value a-w)
@@ -165,7 +165,7 @@
                     :bound $ [] 0 20
                     :color 0x77ffcc
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :a-w v1
                 comp-value
                   {} (:speed 1) (:show-text? true) (:label |z-inc) (:value z-inc)
@@ -173,7 +173,7 @@
                     :bound $ [] 0.4 20
                     :color 0xffff55
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :z-inc v1
                 comp-value
                   {} (:speed 1) (:show-text? true) (:label |z-inc-size) (:value z-inc-size)
@@ -181,7 +181,7 @@
                     :bound $ [] 1 6
                     :color 0xff55ff
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :z-inc-size v1
                 comp-value
                   {} (:speed 2) (:show-text? true) (:label |rotate-inc-size) (:value rotate-inc-size)
@@ -189,13 +189,13 @@
                     :bound $ [] 1 20
                     :color 0xff55ff
                   fn (v1 d!)
-                    hint-fn $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Number quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :rotate-inc-size v1
                 comp-switch
                   {} (:label |labels?) (:color 0x8855ff) (:value show-labels?)
                     :position $ [] 30 0 0
                   fn (v d!)
-                    hint-fn $ Fn Bool quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
+                    fn-type $ Fn Bool quatrefoil.schema/DispatchFn (-> Unit) (:features :io :js-ffi :state)
                     d! cursor $ assoc state :show-labels? v
                 point-light $ {} (:color 0xffffff) (:intensity 1.4) (:distance 200)
                   :position $ [] 20 40 50
@@ -319,9 +319,10 @@
                     args $ decode-map-as op-data $ Tuple (List Tag) (Map Tag app.comp.multiply/ControlValue)
                   let[] (path state) args $ updater @*store path state
               true @*store
+            render-app!
             , &unit
           :examples $ []
-          :schema $ quote $ Fn Action Payload (-> Unit) (:generics Action Payload) (:features :js-ffi :state) (:open :decode)
+          :schema $ quote $ Fn Action Payload (-> Unit) (:generics Action Payload) (:features :io :js-ffi :state) (:open :decode)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (calcit.js/load-console-formatter!)
             (js-cast inject_tree_methods (Fn (-> Unit)))
@@ -334,7 +335,6 @@
                 init-renderer! canvas-el $ {} $ :background 0x110022
                 , &unit
             render-app!
-            add-watch! *store :changes $ fn (store prev) (render-app!)
             calcit.js/set! js/window.onkeydown handle-key-event
             when (mobile?) (render-control!) (handle-control-events)
             init-controls!
@@ -358,8 +358,6 @@
                 hud-fn |error build-errors
                 do (hud-fn |ok~ nil) (clear-cache!)
                   when (mobile?) (clear-control-loop!) (handle-control-events)
-                  remove-watch! *store :changes
-                  add-watch! *store :changes $ fn (store prev) (render-app!)
                   render-app!
                   calcit.js/set! js/window.onkeydown handle-key-event
                   println |Code-updated.
