@@ -3,17 +3,15 @@
   :about "|Machine-generated snapshot. Do not edit directly — changes will be overwritten. Use `calcit query` to inspect and `calcit edit`/`calcit tree` to modify. Run `calcit docs agents --contract` before mutations; use `--full` for first orientation or changed contract digest. Manual edits must follow format and schema conventions, then run `calcit edit format`."
   :package |app
   :entries $ {} $ :default
-    {} (:init-fn 'app.main/main!) (:mode :js) (:reload-fn 'app.main/reload!) (:target :browser)
-      :modules $ [] |touch-control/ |pointed-prompt/ |quatrefoil/ |quaternion/ |js-ffi/
+    {} (:init-fn 'app.main/main!) (:reload-fn 'app.main/reload!) (:target :browser)
+      :modules $ [] |touch-control/
   :files $ {}
     'app.comp.container $ %{} 'FileEntry
       :defs $ {} $ 'comp-container
         %{} 'CodeEntry
           :code $ quote $ defcomp comp-container (store)
             let
-                states $
-                  get store :states
-                  , .unwrap
+                states $ .unwrap-or (get store :states) ({})
                 scaled 0.02
               scene ({})
                 group
@@ -93,13 +91,27 @@
                       (Map m) (.merge default-state m)
                       _ default-state
                   (:none) default-state
-                w-ratio $ as-number $ .unwrap (get state :w-ratio)
-                z-base $ as-number $ .unwrap (get state :z-base)
-                z-inc $ as-number $ .unwrap (get state :z-inc)
-                z-inc-size $ as-number $ .unwrap (get state :z-inc-size)
-                rotate-inc-size $ as-number $ .unwrap (get state :rotate-inc-size)
-                a-w $ as-number $ .unwrap (get state :a-w)
-                show-labels? $ as-bool $ .unwrap (get state :show-labels?)
+                w-ratio $ match (get state :w-ratio)
+                  (:some v) (as-number v)
+                  (:none) 0.4
+                z-base $ match (get state :z-base)
+                  (:some v) (as-number v)
+                  (:none) 0
+                z-inc $ match (get state :z-inc)
+                  (:some v) (as-number v)
+                  (:none) 0
+                z-inc-size $ match (get state :z-inc-size)
+                  (:some v) (as-number v)
+                  (:none) 1
+                rotate-inc-size $ match (get state :rotate-inc-size)
+                  (:some v) (as-number v)
+                  (:none) 1
+                a-w $ match (get state :a-w)
+                  (:some v) (as-number v)
+                  (:none) 0
+                show-labels? $ match (get state :show-labels?)
+                  (:some v) (as-bool v)
+                  (:none) true
                 multiplier $ let
                     x 0
                     y 0
@@ -330,7 +342,7 @@
               if
                 not $ js-nullish? build-errors
                 hud-fn |error build-errors
-                do (hud-fn |ok~ nil) (clear-cache!)
+                do (hud-fn |ok~ js/null) (clear-cache!)
                   when (mobile?) (clear-control-loop!) (handle-control-events)
                   render-app!
                   calcit.js/set! js/window.onkeydown handle-key-event
